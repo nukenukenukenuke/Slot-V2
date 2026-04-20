@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Slot Machine V2</title>
+
+<style>
+    :root{
+        --bg1:#0b1020;
+        --bg2:#070a12;
+        --panel:#121a33;
+        --panel2:#0e1530;
+        --gold:#f6c453;
+        --text:#e8eefc;
+        --muted:#a8b3d6;
+
+        --glow: 0 0 12px rgba(246,196,83,.55), 0 0 28px rgba(246,196,83,.25);
+        --softShadow: 0 20px 60px rgba(0,0,0,.55);
+        --border: 1px solid rgba(255,255,255,.10);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial, "Apple Color Emoji","Segoe UI Emoji";
+        color: var(--text);
+        display: grid;
+        place-items: center;
+        padding: 28px 14px;
+
+        background:
+          radial-gradient(900px 500px at 20% 10%, rgba(96,165,250,.18), transparent 55%),
+          radial-gradient(900px 500px at 80% 15%, rgba(246,196,83,.20), transparent 60%),
+          radial-gradient(900px 600px at 50% 90%, rgba(34,197,94,.10), transparent 60%),
+          linear-gradient(180deg, var(--bg1), var(--bg2));
+        transition: background 0.2s;
+    }
+
+    .flash { animation: flashBG 0.2s infinite alternate; }
+    @keyframes flashBG {
+        from { filter: saturate(1); }
+        to { filter: saturate(1.7) brightness(1.15); }
+    }
+
+    .app {
+        width: min(860px, 100%);
+        display: grid;
+        gap: 16px;
+        position: relative;
+    }
+
+    /* Settings button (top-left) */
+    .settingsBtn{
+        position: fixed;
+        top: 14px;
+        left: 14px;
+        width: 44px;
+        height: 44px;
+        border-radius: 14px;
+        border: var(--border);
+        background: rgba(0,0,0,.35);
+        color: var(--text);
+        cursor: pointer;
+        font-size: 20px;
+        display: grid;
+        place-items: center;
+        box-shadow: 0 14px 30px rgba(0,0,0,.35);
+        backdrop-filter: blur(6px);
+        z-index: 50;
+    }
+    .settingsBtn:hover { transform: translateY(-1px); }
+    .settingsBtn:active { transform: translateY(0px) scale(.99); }
+
+    /* Modal */
+    .modalBackdrop{
+        position: fixed;
+        inset: 0;
+        background: rgba(0,0,0,.55);
+        display: none;
+        place-items: start;
+        padding: 18px;
+        z-index: 60;
+    }
+    .modalBackdrop.open{ display: grid; }
+
+    .modal{
+        width: min(360px, 100%);
+        margin-top: 58px;
+        background: linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.02));
+        border: var(--border);
+        border-radius: 16px;
+        box-shadow: var(--softShadow);
+        overflow: hidden;
+        backdrop-filter: blur(10px);
+    }
+    .modalHeader{
+        padding: 12px 14px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        border-bottom: var(--border);
+        background: rgba(0,0,0,.25);
+    }
+    .modalTitle{
+        font-weight: 900;
+        letter-spacing: .5px;
+    }
+    .modalClose{
+        width: 38px;
+        height: 38px;
+        border-radius: 12px;
+        border: var(--border);
+        background: rgba(255,255,255,.06);
+        color: var(--text);
+        cursor: pointer;
+        font-size: 16px;
+    }
+
+    .modalBody{
+        padding: 14px;
+        display: grid;
+        gap: 10px;
+    }
+
+    .modalHint{
+        color: var(--muted);
+        font-size: 13px;
+        line-height: 1.35;
+    }
+
+    .modalActions{
+        display: grid;
+        gap: 10px;
+        margin-top: 6px;
+    }
+
+    button, input {
+        border-radius: 12px;
+        border: var(--border);
+        background: rgba(255,255,255,.06);
+        color: var(--text);
+        padding: 10px 12px;
+        font-size: 15px;
+        outline: none;
+    }
+
+    button {
+        cursor: pointer;
+        font-weight: 800;
+        letter-spacing: .3px;
+        transition: transform .08s ease, background .2s ease, box-shadow .2s ease, opacity .2s ease;
+        user-select: none;
+    }
+    button:hover { transform: translateY(-1px); }
+    button:active { transform: translateY(0px) scale(.99); }
+
+    .btnPrimary{
+        border-color: rgba(246,196,83,.55);
+        background: linear-gradient(180deg, rgba(246,196,83,.25), rgba(246,196,83,.10));
+        box-shadow: var(--glow);
+    }
+    .btnDanger{
+        border-color: rgba(255,80,80,.45);
+        background: linear-gradient(180deg, rgba(255,80,80,.18), rgba(255,80,80,.08));
+    }
+
+    .topbar {
+        display: grid;
+        gap: 10px;
+        text-align: center;
+    }
+
+    h1 {
+        margin: 0;
+        letter-spacing: .5px;
+        font-weight: 900;
+        font-size: clamp(28px, 3.5vw, 46px);
+        text-shadow: 0 8px 30px rgba(0,0,0,.55);
+    }
+
+    .subtitle {
+        margin: 0 auto;
+        color: var(--muted);
+        max-width: 65ch;
+        font-size: 14px;
+        line-height: 1.4;
+    }
+
+    .machine {
+        background: linear-gradient(180deg, rgba(255,255,255,.08), transparent 30%),
+                    radial-gradient(1200px 400px at 50% 0%, rgba(246,196,83,.10), transparent 60%),
+                    linear-gradient(180deg, var(--panel), var(--panel2));
+        border: var(--border);
+        border-radius: 18px;
+        box-shadow: var(--softShadow);
+        overflow: hidden;
+        position: relative;
+    }
+
+    .machine::before{
+        content:"";
+        position:absolute;
+        inset:0;
+        border-radius: 18px;
+        padding: 2px;
+        background: linear-gradient(90deg, rgba(246,196,83,.55), rgba(96,165,250,.35), rgba(34,197,94,.25));
+        -webkit-mask:
+          linear-gradient(#000 0 0) content-box,
+          linear-gradient(#000 0 0);
+        -webkit-mask-composite: xor;
+        mask-composite: exclude;
+        pointer-events: none;
+        opacity: .55;
+    }
+
+    .machineInner {
+        padding: 18px;
+        display: grid;
+        gap: 16px;
+    }
+
+    .stats {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+    }
+
+    .statCard {
+        background: rgba(0,0,0,.25);
+        border: var(--border);
+        border-radius: 14px;
+        padding: 12px 14px;
+        display: grid;
+        gap: 4px;
+        backdrop-filter: blur(6px);
+    }
+
+    .statLabel{
+        color: var(--muted);
+        font-size: 12px;
+        letter-spacing: .6px;
+        text-transform: uppercase;
+    }
+    .statValue{
+        font-size: 26px;
+        font-weight: 900;
+        display:flex;
+        align-items: baseline;
+        gap: 8px;
+    }
+    .statValue .moneySign{ color: rgba(255,255,255,.7); font-weight: 800; }
+    .jackpotGlow { color: var(--gold); text-shadow: var(--glow); }
+
+    .controls {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+        align-items: end;
+    }
+
+    .modeGroup, .betGroup {
+        background: rgba(0,0,0,.25);
+        border: var(--border);
+        border-radius: 14px;
+        padding: 12px 14px;
+        display: grid;
+        gap: 10px;
+    }
+
+    .groupTitle {
+        color: var(--muted);
+        font-size: 12px;
+        letter-spacing: .6px;
+        text-transform: uppercase;
+    }
+
+    .modeButtons {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
+
+    .modeActive{
+        border-color: rgba(246,196,83,.65);
+        box-shadow: var(--glow);
+        background: rgba(246,196,83,.12);
+    }
+
+    .betRow {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+    }
+
+    input[type="number"]{
+        width: 160px;
+        background: rgba(0,0,0,.35);
+    }
+
+    .reelPanel {
+        background: radial-gradient(900px 250px at 50% 0%, rgba(255,255,255,.10), transparent 60%),
+                    rgba(0,0,0,.26);
+        border: var(--border);
+        border-radius: 16px;
+        padding: 14px;
+        display: grid;
+        gap: 12px;
+    }
+
+    .slots {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 12px;
+        align-items: center;
+    }
+
+    .reel {
+        height: 120px;
+        display: grid;
+        place-items: center;
+        font-size: 62px;
+        border-radius: 16px;
+        background:
+          linear-gradient(180deg, rgba(255,255,255,.10), rgba(255,255,255,.02)),
+          radial-gradient(400px 140px at 50% 0%, rgba(246,196,83,.10), transparent 60%),
+          rgba(0,0,0,.35);
+        border: 1px solid rgba(255,255,255,.12);
+        box-shadow:
+          inset 0 1px 0 rgba(255,255,255,.10),
+          inset 0 -18px 35px rgba(0,0,0,.35),
+          0 14px 35px rgba(0,0,0,.35);
+        position: relative;
+        overflow: hidden;
+    }
+
+    .blink { animation: blink 0.3s infinite; }
+    @keyframes blink { 50% { opacity: 0; } }
+
+    .spinRow{ display:flex; justify-content:center; }
+
+    #spinBtn{
+        width: min(360px, 100%);
+        padding: 14px 16px;
+        font-size: 18px;
+        border-radius: 14px;
+        border: 1px solid rgba(246,196,83,.55);
+        background: linear-gradient(180deg, rgba(246,196,83,.28), rgba(246,196,83,.10));
+        box-shadow: var(--glow), 0 18px 40px rgba(0,0,0,.45);
+        text-transform: uppercase;
+        letter-spacing: 1.2px;
+    }
+    #spinBtn:disabled{
+        opacity: .55;
+        cursor: not-allowed;
+        transform: none;
+        box-shadow: 0 0 0 rgba(0,0,0,0);
+    }
+
+    #result {
+        text-align: center;
+        margin-top: 4px;
+        font-size: 16px;
+        color: rgba(255,255,255,.92);
+        min-height: 24px;
+    }
+
+    #jackpotText {
+        font-size: clamp(22px, 3vw, 40px);
+        color: var(--gold);
+        display: none;
+        text-align: center;
+        text-shadow: var(--glow);
+        animation: pop 0.5s ease-in-out infinite alternate;
+        font-weight: 1000;
+        letter-spacing: .7px;
+    }
+
+    @keyframes pop {
+        from { transform: scale(1); }
+        to { transform: scale(1.12); }
+    }
+
+    @media (max-width: 520px){
+        .stats { grid-template-columns: 1fr; }
+        .controls { grid-template-columns: 1fr; }
+        input[type="number"]{ width: 100%; }
+        .reel{ height: 105px; font-size: 56px; }
+    }
+</style>
+</head>
+
+<body>
+
+<!-- SETTINGS BUTTON -->
+<button class="settingsBtn" id="settingsBtn" title="Settings" aria-label="Settings">⚙️</button>
+
+<!-- SETTINGS MODAL -->
+<div class="modalBackdrop" id="settingsBackdrop" aria-hidden="true">
+    <div class="modal" role="dialog" aria-modal="true" aria-label="Settings">
+        <div class="modalHeader">
+            <div class="modalTitle">Settings</div>
+            <button class="modalClose" id="settingsCloseBtn" aria-label="Close">✕</button>
+        </div>
+        <div class="modalBody">
+            <div class="modalHint">
+                Save/Load stores your game on this device (browser local storage).
+            </div>
+            <div class="modalActions">
+                <button class="btnPrimary" id="saveBtn">Save</button>
+                <button id="loadBtn">Load</button>
+                <button class="btnDanger" id="resetBtn">Reset</button>
+            </div>
+            <div class="modalHint" id="saveStatus" style="min-height:18px;"></div>
+        </div>
+    </div>
+</div>
+
+<div class="app">
+    <div class="topbar">
+        <h1>🎰 Slot Machine</h1>
+        <p class="subtitle">Pick a mode, choose your bet, and spin. Match symbols to win—hit 💎💎💎 to win the jackpot.</p>
+    </div>
+
+    <div class="machine">
+        <div class="machineInner">
+
+            <div class="stats">
+                <div class="statCard">
+                    <div class="statLabel">Money</div>
+                    <div class="statValue"><span class="moneySign">$</span><span id="money">100</span></div>
+                </div>
+                <div class="statCard">
+                    <div class="statLabel">Jackpot</div>
+                    <div class="statValue jackpotGlow"><span class="moneySign">$</span><span id="jackpot">1000</span></div>
+                </div>
+            </div>
+
+            <div id="jackpotText">💰 JACKPOT WIN!!! 💰</div>
+
+            <div class="controls">
+                <div class="modeGroup">
+                    <div class="groupTitle">Mode</div>
+                    <div class="modeButtons">
+                        <button id="easyBtn" class="modeActive" onclick="setMode('easy')">Easy Mode</button>
+                        <button id="hardBtn" onclick="setMode('hard')">Hard Mode</button>
+                    </div>
+                </div>
+
+                <div class="betGroup">
+                    <div class="groupTitle">Bet Amount</div>
+                    <div class="betRow">
+                        <div style="color: var(--muted); font-size: 14px;">Bet ($)</div>
+                        <input type="number" id="bet" value="10" min="1">
+                    </div>
+                </div>
+            </div>
+
+            <div class="reelPanel">
+                <div class="slots">
+                    <div class="reel"><span id="slot1">❔</span></div>
+                    <div class="reel"><span id="slot2">❔</span></div>
+                    <div class="reel"><span id="slot3">❔</span></div>
+                </div>
+            </div>
+
+            <div class="spinRow">
+                <button id="spinBtn" onclick="spin()">Spin</button>
+            </div>
+
+            <div id="result"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+let mode = "easy";
+let money = 100;
+let jackpot = 1000;
+let spinning = false;
+
+const symbols = ["🍒","🍋","🍊","⭐","💎"];
+const SAVE_KEY = "slotMachineV1_save_v1";
+
+function setMode(m) {
+    mode = m;
+    document.getElementById("result").innerText = "Mode: " + mode.toUpperCase();
+
+    document.getElementById("easyBtn").classList.toggle("modeActive", mode === "easy");
+    document.getElementById("hardBtn").classList.toggle("modeActive", mode === "hard");
+}
+
+function getRandomSymbol() {
+    return symbols[Math.floor(Math.random() * symbols.length)];
+}
+
+function spin() {
+    if (spinning) return;
+
+    let bet = parseInt(document.getElementById("bet").value);
+
+    if (bet > money) {
+        document.getElementById("result").innerText = "❌ Not enough money!";
+        return;
+    }
+
+    if (bet <= 0 || Number.isNaN(bet)) {
+        document.getElementById("result").innerText = "⚠️ Invalid bet!";
+        return;
+    }
+
+    spinning = true;
+    document.getElementById("spinBtn").disabled = true;
+
+    money -= bet;
+    jackpot += Math.floor(bet * 0.5);
+
+    updateDisplays();
+
+   // Chances (lower = harder)
+   // Chances (lower = easier to lose)
+    let winChance = mode === "easy" ? 0.22 : 0.12;
+    let jackpotChance = mode === "easy" ? 0.025 : 0.006;
+    let final1, final2, final3;
+
+    if (Math.random() < jackpotChance) {
+        final1 = final2 = final3 = "💎";
+    } else if (Math.random() < winChance) {
+        let winSymbol = getRandomSymbol();
+        final1 = final2 = final3 = winSymbol;
+    } else {
+        final1 = getRandomSymbol();
+        final2 = getRandomSymbol();
+        final3 = getRandomSymbol();
+    }
+
+    spinReel("slot1", final1, 1000);
+    spinReel("slot2", final2, 1500);
+    spinReel("slot3", final3, 2000);
+
+    setTimeout(() => {
+        payout(final1, final2, final3, bet);
+        updateDisplays();
+        spinning = false;
+        document.getElementById("spinBtn").disabled = false;
+    }, 2100);
+}
+
+function spinReel(id, finalSymbol, duration) {
+    let interval = setInterval(() => {
+        document.getElementById(id).innerText = getRandomSymbol();
+    }, 100);
+
+    setTimeout(() => {
+        clearInterval(interval);
+        document.getElementById(id).innerText = finalSymbol;
+    }, duration);
+}
+
+function payout(a, b, c, bet) {
+    let resultText = "";
+
+    if (a === "💎" && b === "💎" && c === "💎") {
+        money += jackpot;
+        resultText = "💰 JACKPOT!!! You won $" + jackpot;
+
+        triggerJackpotEffects();
+
+        jackpot = 1000;
+    }
+    else if (a === b && b === c) {
+        let winnings = bet * 5;
+        money += winnings;
+        resultText = "🎉 3 Match! You won $" + winnings;
+    }
+    else if (a === b || b === c || a === c) {
+        let winnings = bet * 2;
+        money += winnings;
+        resultText = "👍 Two match! You won $" + winnings;
+    }
+    else {
+        resultText = "❌ You lost $" + bet;
+    }
+
+    if (money <= 0) {
+        resultText += " | 💀 Game Over!";
+    }
+
+    document.getElementById("result").innerText = resultText;
+}
+
+function triggerJackpotEffects() {
+    let body = document.body;
+    let slots = document.querySelectorAll(".slots span");
+    let text = document.getElementById("jackpotText");
+
+    text.style.display = "block";
+    body.classList.add("flash");
+    slots.forEach(s => s.classList.add("blink"));
+
+    setTimeout(() => {
+        body.classList.remove("flash");
+        slots.forEach(s => s.classList.remove("blink"));
+        text.style.display = "none";
+    }, 3000);
+}
+
+function updateDisplays() {
+    document.getElementById("money").innerText = money;
+    document.getElementById("jackpot").innerText = jackpot;
+}
+
+/* --------------------------
+   SETTINGS: SAVE / LOAD / RESET
+--------------------------- */
+
+function getGameState() {
+    return {
+        version: 1,
+        savedAt: new Date().toISOString(),
+        mode,
+        money,
+        jackpot,
+        bet: parseInt(document.getElementById("bet").value),
+        slots: {
+            slot1: document.getElementById("slot1").innerText,
+            slot2: document.getElementById("slot2").innerText,
+            slot3: document.getElementById("slot3").innerText
+        }
+    };
+}
+
+function applyGameState(state) {
+    // Basic validation (prevents crashes if storage is empty/corrupted)
+    if (!state || typeof state !== "object") return false;
+
+    if (typeof state.money === "number") money = state.money;
+    if (typeof state.jackpot === "number") jackpot = state.jackpot;
+    if (state.mode === "easy" || state.mode === "hard") setMode(state.mode);
+
+    if (typeof state.bet === "number" && state.bet > 0) {
+        document.getElementById("bet").value = state.bet;
+    }
+
+    if (state.slots) {
+        if (typeof state.slots.slot1 === "string") document.getElementById("slot1").innerText = state.slots.slot1;
+        if (typeof state.slots.slot2 === "string") document.getElementById("slot2").innerText = state.slots.slot2;
+        if (typeof state.slots.slot3 === "string") document.getElementById("slot3").innerText = state.slots.slot3;
+    }
+
+    updateDisplays();
+    return true;
+}
+
+function saveGame() {
+    const state = getGameState();
+    localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+    setStatus(`Saved (${new Date(state.savedAt).toLocaleString()})`);
+}
+
+function loadGame() {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) {
+        setStatus("No save found yet.");
+        return;
+    }
+    try {
+        const state = JSON.parse(raw);
+        const ok = applyGameState(state);
+        setStatus(ok ? "Loaded save!" : "Save data was invalid.");
+    } catch (e) {
+        setStatus("Save data is corrupted.");
+    }
+}
+
+function resetGame() {
+    // Reset to original defaults
+    mode = "easy";
+    money = 100;
+    jackpot = 1000;
+    spinning = false;
+
+    document.getElementById("bet").value = 10;
+    document.getElementById("slot1").innerText = "❔";
+    document.getElementById("slot2").innerText = "❔";
+    document.getElementById("slot3").innerText = "❔";
+    document.getElementById("result").innerText = "";
+
+    // Reset mode visuals
+    document.getElementById("easyBtn").classList.add("modeActive");
+    document.getElementById("hardBtn").classList.remove("modeActive");
+
+    // IMPORTANT: delete saved game too
+    localStorage.removeItem(SAVE_KEY);
+
+    updateDisplays();
+    setStatus("Game + save reset.");
+}
+
+/* --------------------------
+   MODAL OPEN/CLOSE
+--------------------------- */
+
+const settingsBtn = document.getElementById("settingsBtn");
+const settingsBackdrop = document.getElementById("settingsBackdrop");
+const settingsCloseBtn = document.getElementById("settingsCloseBtn");
+const saveBtn = document.getElementById("saveBtn");
+const loadBtn = document.getElementById("loadBtn");
+const resetBtn = document.getElementById("resetBtn");
+const saveStatus = document.getElementById("saveStatus");
+
+function openSettings() {
+    settingsBackdrop.classList.add("open");
+    settingsBackdrop.setAttribute("aria-hidden", "false");
+}
+
+function closeSettings() {
+    settingsBackdrop.classList.remove("open");
+    settingsBackdrop.setAttribute("aria-hidden", "true");
+}
+
+function setStatus(msg) {
+    saveStatus.textContent = msg;
+}
+
+settingsBtn.addEventListener("click", openSettings);
+settingsCloseBtn.addEventListener("click", closeSettings);
+
+// close if you click outside the panel
+settingsBackdrop.addEventListener("click", (e) => {
+    if (e.target === settingsBackdrop) closeSettings();
+});
+
+// ESC to close
+document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && settingsBackdrop.classList.contains("open")) {
+        closeSettings();
+    }
+});
+
+// buttons
+saveBtn.addEventListener("click", saveGame);
+loadBtn.addEventListener("click", loadGame);
+resetBtn.addEventListener("click", () => {
+    if (confirm("Reset the game AND delete your saved game?")) resetGame();
+});
+
+// Make sure mode button styles match initial mode
+setMode(mode);
+updateDisplays();
+</script>
+
+</body>
+</html>
